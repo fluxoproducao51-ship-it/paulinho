@@ -33,21 +33,17 @@ As regras de cálculo estão em [`src/lib/calc.ts`](src/lib/calc.ts) e os crité
    Só esses e-mails conseguem ler ou gravar dados.
 3. **Authentication → URL Configuration:** em *Site URL* coloque o endereço do site publicado (ex.: `https://paulinho.vercel.app`) e em *Redirect URLs* adicione esse endereço e `http://localhost:5173`.
 4. (Opcional) **Authentication → Email Templates → Magic Link:** acrescente `Código: {{ .Token }}` no texto. Assim dá para entrar digitando o código, útil quando o app está instalado na tela inicial do celular.
-5. Pegue a chave pública em **Project Settings → API** (`anon` / `publishable`).
 
 ### 2. Site (Vercel)
 
 1. Em [vercel.com/new](https://vercel.com/new) importe o repositório `paulinho` (framework: Vite, já detectado).
-2. Em *Environment Variables* coloque:
-   - `VITE_SUPABASE_URL` = `https://eszjpssmmzhjqkfwiyif.supabase.co`
-   - `VITE_SUPABASE_ANON_KEY` = a chave do passo 1.5
+2. Não precisa de variáveis de ambiente: a URL e a chave pública do projeto já estão no código ([`src/lib/supabase.ts`](src/lib/supabase.ts)). Para usar outro projeto, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (ou os nomes `NEXT_PUBLIC_...`).
 3. Deploy. No celular, abra o site e use **Adicionar à tela de início**.
 
 ### Rodar no computador
 
 ```bash
 npm install
-cp .env.example .env.local   # e cole a chave anon
 npm run dev
 ```
 
