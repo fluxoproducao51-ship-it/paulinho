@@ -21,6 +21,7 @@ const P: [string, Tipo, number, number, number | null, number | null][] = [
   ['Papel toalha', 'Insumo', 2.99, 1, null, null],
   ['Copo 440ml (pct 50)', 'Insumo', 14.99, 50, null, null],
   ['Canudo (pct)', 'Insumo', 9.99, 1, null, null],
+  ['Carvão', 'Insumo', 9, 1, null, null],
 ]
 
 const C: [string, number, number][] = [
@@ -42,6 +43,7 @@ const C: [string, number, number][] = [
   ['Medalhão', 1, 35.99],
   ['Queijo coalho', 1, 22.99],
   ['Pão de alho', 2, 35],
+  ['Carvão', 5, 45],
 ]
 
 export function dadosIniciais(): Dados {

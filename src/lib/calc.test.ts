@@ -35,14 +35,14 @@ describe('critérios de aceite', () => {
 
   it('2. totais de compras e lucro inicial', () => {
     const { r } = calcular(dadosIniciais())
-    expect(r.totalGastoCompras).toBe(65376)
-    expect(r.gastosInsumos).toBe(5133)
-    expect(r.lucroLiquido).toBe(-5133)
+    expect(r.totalGastoCompras).toBe(69876) // R$ 653,76 da especificação + R$ 45,00 de carvão
+    expect(r.gastosInsumos).toBe(9633)
+    expect(r.lucroLiquido).toBe(-9633)
   })
 
   it('3. plano diário', () => {
     const { pl } = calcular(dadosIniciais())
-    expect(pl.lucroNecessarioDia).toBe(12757)
+    expect(pl.lucroNecessarioDia).toBe(12982)
     expect(pl.espetosPorDia).toBe(30)
     expect(pl.bebidasPorDia).toBe(29)
     expect(pl.lucroDoPlanoDia).toBe(14263)
@@ -75,7 +75,7 @@ describe('critérios de aceite', () => {
     const antes = calcular(d)
     d.config.metaLucroMensal = 3000
     const depois = calcular(d)
-    expect(depois.pl.lucroNecessarioDia).toBe(15257)
+    expect(depois.pl.lucroNecessarioDia).toBe(15482)
     expect(depois.pl.espetosPorDia + depois.pl.bebidasPorDia).toBeGreaterThan(antes.pl.espetosPorDia + antes.pl.bebidasPorDia)
     const ideal = (x: typeof antes) => x.est.reduce((s, i) => s + i.estoqueIdeal, 0)
     expect(ideal(depois)).toBeGreaterThan(ideal(antes))

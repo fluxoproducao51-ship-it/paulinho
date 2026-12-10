@@ -145,7 +145,8 @@ select * from (values
   ('Papel alumínio',           'Insumo',  8.69,  1, null,        null::int, 15),
   ('Papel toalha',             'Insumo',  2.99,  1, null,          null, 16),
   ('Copo 440ml (pct 50)',      'Insumo', 14.99, 50, null,          null, 17),
-  ('Canudo (pct)',             'Insumo',  9.99,  1, null,          null, 18)
+  ('Canudo (pct)',             'Insumo',  9.99,  1, null,          null, 18),
+  ('Carvão',                   'Insumo',  9.00,  1, null,          null, 19)
 ) as v(nome, tipo, preco_pacote, unidades_por_pacote, preco_venda, proporcao_venda, ordem)
 where not exists (select 1 from public.produtos);
 
@@ -169,7 +170,8 @@ from (values
   ('Coração',                20,  60.00),
   ('Medalhão',                1,  35.99),
   ('Queijo coalho',           1,  22.99),
-  ('Pão de alho',             2,  35.00)
+  ('Pão de alho',             2,  35.00),
+  ('Carvão',                   5,  45.00)
 ) as v(nome, pacotes, valor)
 join public.produtos p on p.nome = v.nome
 where not exists (select 1 from public.compras);
