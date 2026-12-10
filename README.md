@@ -3,7 +3,7 @@
 Web app (celular primeiro) para o carrinho de espetinho: lançar vendas e compras, ver o estoque, saber quando e quanto repor e acompanhar a meta de lucro do mês.
 
 - **Front-end:** Vite + React + TypeScript + Tailwind
-- **Dados:** Supabase (Postgres + login por e-mail mágico), sincroniza entre aparelhos em tempo real
+- **Dados:** Supabase (Postgres + login com e-mail e senha), sincroniza entre aparelhos em tempo real
 - **Offline:** todo lançamento aparece na hora e fica guardado no aparelho; sobe para a nuvem quando a internet voltar (PWA, dá para instalar na tela inicial)
 
 ## Telas
@@ -30,9 +30,10 @@ As regras de cálculo estão em [`src/lib/calc.ts`](src/lib/calc.ts) e os crité
      ('email-2@exemplo.com')
    on conflict do nothing;
    ```
-   Só esses e-mails conseguem ler ou gravar dados.
-3. **Authentication → URL Configuration:** em *Site URL* coloque o endereço do site publicado (ex.: `https://paulinho.vercel.app`) e em *Redirect URLs* adicione esse endereço e `http://localhost:5173`.
-4. (Opcional) **Authentication → Email Templates → Magic Link:** acrescente `Código: {{ .Token }}` no texto. Assim dá para entrar digitando o código, útil quando o app está instalado na tela inicial do celular.
+   Só esses e-mails conseguem criar conta, ler ou gravar dados.
+3. **Authentication → Sign In / Providers → Email:** desligue **Confirm email** e salve. Assim a conta funciona na hora, sem e-mail de confirmação.
+4. Se você já rodou o `schema.sql` antes, rode também [`supabase/login_senha.sql`](supabase/login_senha.sql) (bloqueia criação de conta para e-mails não liberados).
+5. No app, cada pessoa toca em **Primeiro acesso**, digita o e-mail liberado e cria uma senha. Depois é só **Entrar**.
 
 ### 2. Site (Vercel)
 

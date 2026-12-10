@@ -175,6 +175,30 @@ join public.produtos p on p.nome = v.nome
 where not exists (select 1 from public.compras);
 
 -- =====================================================================
+-- Só e-mails liberados conseguem criar conta (login com senha)
+-- =====================================================================
+create or replace function public.bloquear_cadastro_nao_liberado()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.usuarios_permitidos where lower(email) = lower(new.email)
+  ) then
+    raise exception 'nao_liberado: % nao esta em usuarios_permitidos', new.email;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists so_liberados_criam_conta on auth.users;
+create trigger so_liberados_criam_conta
+  before insert on auth.users
+  for each row execute function public.bloquear_cadastro_nao_liberado();
+
+-- =====================================================================
 -- IMPORTANTE: libere os e-mails que vão usar o app (troque abaixo e rode)
 -- =====================================================================
 -- insert into public.usuarios_permitidos (email) values

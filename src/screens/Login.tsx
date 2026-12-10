@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Botao, Campo, Input } from '../components/ui'
+import { Botao, Campo, Input, cx } from '../components/ui'
 import { Chama } from '../components/icones'
 import { supabase } from '../lib/supabase'
 
@@ -16,74 +16,93 @@ export function Tela({ children }: { children: React.ReactNode }) {
   )
 }
 
+function traduzirErro(msg: string): string {
+  const m = msg.toLowerCase()
+  if (m.includes('invalid login credentials')) return 'E-mail ou senha errados.'
+  if (m.includes('email not confirmed')) return 'Este e-mail ainda não foi confirmado. Desative "Confirm email" no Supabase (Authentication → Sign In / Providers → Email).'
+  if (m.includes('already registered') || m.includes('already been registered')) return 'Esse e-mail já tem conta. Use "Entrar".'
+  if (m.includes('database error saving new user') || m.includes('nao_liberado')) return 'Esse e-mail não está liberado. Peça para adicioná-lo em usuarios_permitidos.'
+  if (m.includes('password') && (m.includes('6') || m.includes('short') || m.includes('least'))) return 'A senha precisa ter pelo menos 6 caracteres.'
+  if (m.includes('rate') || m.includes('too many')) return 'Muitas tentativas. Espere um minuto e tente de novo.'
+  if (m.includes('fetch')) return 'Sem internet. Tente de novo quando conectar.'
+  return msg
+}
+
 export default function Login() {
+  const [modo, setModo] = useState<'entrar' | 'criar'>('entrar')
   const [email, setEmail] = useState('')
-  const [codigo, setCodigo] = useState('')
-  const [enviado, setEnviado] = useState(false)
+  const [senha, setSenha] = useState('')
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
 
   const enviar = async () => {
     setCarregando(true)
     setErro(null)
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: window.location.origin + window.location.pathname },
-    })
+    setAviso(null)
+    const credenciais = { email: email.trim().toLowerCase(), password: senha }
+    if (modo === 'entrar') {
+      const { error } = await supabase.auth.signInWithPassword(credenciais)
+      if (error) setErro(traduzirErro(error.message))
+    } else {
+      const { data, error } = await supabase.auth.signUp(credenciais)
+      if (error) setErro(traduzirErro(error.message))
+      else if (!data.session) {
+        // o Supabase ainda está pedindo confirmação por e-mail
+        setAviso('Conta criada, mas o Supabase está exigindo confirmação por e-mail. Desative "Confirm email" em Authentication → Sign In / Providers → Email e tente entrar.')
+        setModo('entrar')
+      }
+    }
     setCarregando(false)
-    if (error) setErro(error.message.includes('rate') ? 'Muitas tentativas. Espere um minuto e tente de novo.' : error.message)
-    else setEnviado(true)
   }
 
-  const verificar = async () => {
-    setCarregando(true)
-    setErro(null)
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: codigo.trim(), type: 'email' })
-    setCarregando(false)
-    if (error) setErro('Código inválido ou vencido. Peça um novo.')
-  }
+  const ok = email.includes('@') && senha.length >= 6
 
   return (
     <Tela>
-      {!enviado ? (
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void enviar()
-          }}
-        >
-          <Campo rotulo="Seu e-mail">
-            <Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" />
-          </Campo>
-          <Botao type="submit" className="w-full" disabled={carregando || !email.includes('@')}>
-            {carregando ? 'Enviando…' : 'Receber link de acesso'}
-          </Botao>
-          <p className="text-center text-sm text-suave">Sem senha: você recebe um link no e-mail para entrar.</p>
-        </form>
-      ) : (
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void verificar()
-          }}
-        >
-          <p className="rounded-2xl border border-linha bg-superficie p-4 text-sm">
-            Enviamos um link para <b>{email}</b>. Abra o e-mail neste aparelho e toque no link.
-          </p>
-          <Campo rotulo="Ou digite o código do e-mail">
-            <Input inputMode="numeric" autoComplete="one-time-code" value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} placeholder="123456" maxLength={10} />
-          </Campo>
-          <Botao type="submit" className="w-full" disabled={carregando || codigo.length < 6}>
-            Entrar com código
-          </Botao>
-          <Botao variante="fantasma" className="w-full" onClick={() => setEnviado(false)}>
-            Usar outro e-mail
-          </Botao>
-        </form>
-      )}
+      <div className="mb-4 grid grid-cols-2 rounded-xl bg-superficie-2 p-1 text-sm font-semibold">
+        {(['entrar', 'criar'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => {
+              setModo(m)
+              setErro(null)
+            }}
+            className={cx('min-h-10 rounded-lg', modo === m ? 'bg-superficie shadow-sm' : 'text-suave')}
+          >
+            {m === 'entrar' ? 'Entrar' : 'Primeiro acesso'}
+          </button>
+        ))}
+      </div>
+
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (ok) void enviar()
+        }}
+      >
+        <Campo rotulo="E-mail">
+          <Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" />
+        </Campo>
+        <Campo rotulo={modo === 'entrar' ? 'Senha' : 'Crie uma senha'} dica={modo === 'criar' ? 'Pelo menos 6 caracteres' : undefined}>
+          <Input
+            type="password"
+            autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
+            required
+            minLength={6}
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+          />
+        </Campo>
+        <Botao type="submit" className="w-full" disabled={carregando || !ok}>
+          {carregando ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : 'Criar conta e entrar'}
+        </Botao>
+        {modo === 'criar' && <p className="text-center text-sm text-suave">Só funciona para e-mails liberados pelo dono.</p>}
+      </form>
       {erro && <p className="mt-3 text-center text-sm font-medium text-vermelho">{erro}</p>}
+      {aviso && <p className="mt-3 rounded-xl border border-linha bg-superficie p-3 text-sm">{aviso}</p>}
     </Tela>
   )
 }
