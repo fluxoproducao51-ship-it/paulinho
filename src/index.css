@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --fundo: #faf5f0;
+  --superficie: #ffffff;
+  --superficie-2: #f3ebe3;
+  --texto: #221c19;
+  --suave: #75675e;
+  --linha: #e6dbd1;
+  --brasa: #c62d1f;
+  --brasa-forte: #a8231a;
+  --laranja: #e8730c;
+  --carvao: #221c19;
+  --verde: #1e8a4c;
+  --amarelo: #b7860b;
+  --vermelho: #c62d1f;
+  color-scheme: light;
+}
+
+.dark {
+  --fundo: #141110;
+  --superficie: #1f1a17;
+  --superficie-2: #2a2420;
+  --texto: #f5ede6;
+  --suave: #b0a296;
+  --linha: #3a322c;
+  --brasa: #ef5a3c;
+  --brasa-forte: #d94428;
+  --laranja: #f59a3d;
+  --verde: #4cc27d;
+  --amarelo: #e9b931;
+  --vermelho: #ff6b57;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
+  --color-texto: var(--texto);
+  --color-suave: var(--suave);
+  --color-linha: var(--linha);
+  --color-brasa: var(--brasa);
+  --color-brasa-forte: var(--brasa-forte);
+  --color-laranja: var(--laranja);
+  --color-carvao: var(--carvao);
+  --color-verde: var(--verde);
+  --color-amarelo: var(--amarelo);
+  --color-vermelho: var(--vermelho);
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+html,
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+body {
+  font-size: 16px;
+  min-height: 100dvh;
+}
+
+input,
+select,
+textarea {
+  font-size: 16px; /* evita zoom no iPhone */
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.pop {
+  animation: pop 180ms ease-out;
+}
