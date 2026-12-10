@@ -2,12 +2,13 @@ import { useMemo, useRef, useState } from 'react'
 import { Botao, Campo, Card, Folha, NumeroInput, Topo, Vazio, confirmar, cx, toast } from '../components/ui'
 import { SeletorMes } from '../components/SeletorMes'
 import { useCalculos } from '../lib/useCalculos'
-import { excluirVenda, exportarJson, importarJson, salvarConfig, salvarVenda, useEstado } from '../lib/store'
+import { excluirVenda, exportarJson, importarJson, salvarConfig, salvarVenda, useEstado, zerarLancamentos } from '../lib/store'
 import { fatVenda, lucroVenda, totaisVendas } from '../lib/calc'
 import { brl, brlReais, cents, diaSemana, fmtData, hoje, mesDe, percent } from '../lib/format'
 import { irPara, useNav, voltar } from '../lib/nav'
 import type { Config, Venda } from '../lib/types'
 import { supabase } from '../lib/supabase'
+import { COMPRAS_INICIAIS } from '../lib/seed'
 
 // ---------------------------------------------------------------------
 // Tema
@@ -42,6 +43,7 @@ export default function Mais({ email, onSair }: { email: string; onSair: () => v
     ['config', 'Configurações', 'Meta, dias de trabalho, preço base'],
     ['historico', 'Histórico de vendas', 'Vendas por dia, editar ou excluir'],
     ['backup', 'Backup', 'Exportar e importar JSON, CSV'],
+    ['zerar', 'Zerar lançamentos', 'Apagar vendas e compras de teste'],
   ]
   return (
     <div className="space-y-4">
@@ -387,6 +389,69 @@ export function Backup() {
           </Botao>
         </div>
       </Folha>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Zerar lançamentos
+// ---------------------------------------------------------------------
+export function Zerar() {
+  const { dados } = useCalculos()
+  const { pendentes, online } = useEstado()
+  const [vendas, setVendas] = useState(true)
+  const [compras, setCompras] = useState(true)
+  const [texto, setTexto] = useState('')
+  const [rodando, setRodando] = useState(false)
+  const pode = (vendas || compras) && texto.trim().toUpperCase() === 'ZERAR' && !rodando && pendentes === 0 && online
+
+  const opcao = (marcado: boolean, set: (b: boolean) => void, titulo: string, sub: string) => (
+    <label className="flex min-h-14 items-start gap-3 py-2">
+      <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--brasa)]" checked={marcado} onChange={(e) => set(e.target.checked)} />
+      <span>
+        <span className="block font-semibold">{titulo}</span>
+        <span className="text-sm text-suave">{sub}</span>
+      </span>
+    </label>
+  )
+
+  return (
+    <div className="space-y-4">
+      <Topo titulo="Zerar lançamentos" voltar={() => voltar()} />
+      <Card>
+        <p className="mb-2 text-sm text-suave">Use depois de fazer testes. Produtos, preços e configurações continuam iguais.</p>
+        <div className="divide-y divide-linha">
+          {opcao(vendas, setVendas, 'Apagar todas as vendas', `${dados.vendas.length} lançamento(s) de venda`)}
+          {opcao(compras, setCompras, 'Voltar compras para a compra inicial', `Apaga as ${dados.compras.length} compra(s) e recoloca só a de 10/12/2026 (${brl(COMPRAS_INICIAIS.reduce((t, [, , v]) => t + cents(v), 0))}). O estoque volta ao inicial.`)}
+        </div>
+        <div className="mt-3">
+          <Campo rotulo='Para confirmar, digite ZERAR'>
+            <input className="w-full min-h-11 rounded-xl border border-linha bg-superficie px-3 uppercase" value={texto} onChange={(e) => setTexto(e.target.value)} autoCapitalize="characters" />
+          </Campo>
+        </div>
+        <Botao
+          variante="perigo"
+          className="mt-3 w-full"
+          disabled={!pode}
+          onClick={async () => {
+            setRodando(true)
+            try {
+              await zerarLancamentos({ vendas, compras })
+              setTexto('')
+              toast('Lançamentos zerados')
+            } catch (err) {
+              toast(`Erro: ${(err as Error).message}`, undefined, 6000)
+            } finally {
+              setRodando(false)
+            }
+          }}
+        >
+          {rodando ? 'Zerando…' : 'Zerar agora'}
+        </Botao>
+        {!online && <p className="mt-2 text-xs text-suave">Precisa de internet.</p>}
+        {pendentes > 0 && <p className="mt-2 text-xs text-suave">Espere os lançamentos pendentes subirem.</p>}
+        <p className="mt-3 text-xs text-suave">Não dá para desfazer. Se quiser guardar os dados, baixe um backup antes em Mais → Backup.</p>
+      </Card>
     </div>
   )
 }

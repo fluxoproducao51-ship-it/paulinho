@@ -14,7 +14,7 @@ Web app (celular primeiro) para o carrinho de espetinho: lançar vendas e compra
 | **Vender** | Botões − e + grandes por produto, total do dia no rodapé, desfazer, e modo "Fechamento do dia" para digitar tudo de uma vez |
 | **Estoque** | Em estoque, situação (Acabou / Repor hoje / Repor logo / OK), quantos pacotes comprar e quanto custa. Gera a lista de compras para o WhatsApp e pré-preenche a compra |
 | **Compras** | Registrar compra com vários itens (valor sugerido = pacotes × preço do pacote, opção de atualizar o preço do pacote), histórico por dia com editar/excluir |
-| **Mais** | Produtos, Configurações, Histórico de vendas, Backup (JSON e CSV), tema claro/escuro, sair |
+| **Mais** | Produtos, Configurações, Histórico de vendas, Backup (JSON e CSV), Zerar lançamentos de teste, tema claro/escuro, sair |
 
 As regras de cálculo estão em [`src/lib/calc.ts`](src/lib/calc.ts) e os critérios de aceite da especificação viraram testes em [`src/lib/calc.test.ts`](src/lib/calc.test.ts) (`npm test`). Dinheiro é sempre somado em centavos inteiros. Cada venda grava o preço e o custo do momento, então mudar preços depois não altera o histórico.
 
@@ -33,7 +33,7 @@ As regras de cálculo estão em [`src/lib/calc.ts`](src/lib/calc.ts) e os crité
    Só esses e-mails conseguem criar conta, ler ou gravar dados.
 3. **Authentication → Sign In / Providers → Email:** desligue **Confirm email** e salve. Assim a conta funciona na hora, sem e-mail de confirmação.
 4. Se você já rodou o `schema.sql` antes, rode também [`supabase/login_senha.sql`](supabase/login_senha.sql) (bloqueia criação de conta para e-mails não liberados).
-5. No app, cada pessoa toca em **Primeiro acesso**, digita o e-mail liberado e cria uma senha. Depois é só **Entrar**.
+5. Crie o login de cada pessoa em **Authentication → Users → Add user → Create new user**: e-mail (o mesmo liberado no passo 2), senha e marque **Auto Confirm User**. No app é só **Entrar** com esse e-mail e senha.
 
 ### 2. Site (Vercel)
 

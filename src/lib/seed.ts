@@ -24,7 +24,8 @@ const P: [string, Tipo, number, number, number | null, number | null][] = [
   ['Carvão', 'Insumo', 9, 1, null, null],
 ]
 
-const C: [string, number, number][] = [
+/** Compra inicial de 10/12/2026: [produto, pacotes, valor pago]. */
+export const COMPRAS_INICIAIS: [string, number, number][] = [
   ['Papel alumínio', 2, 17.38],
   ['Coca-Cola 200ml', 2, 50.16],
   ['Brahma lata 350ml', 1, 59.22],
@@ -59,7 +60,7 @@ export function dadosIniciais(): Dados {
     ordem: i + 1,
   }))
   const id = (nome: string) => produtos.find((p) => p.nome === nome)!.id
-  const compras: Compra[] = C.map(([nome, pacotes, valorPago], i) => ({
+  const compras: Compra[] = COMPRAS_INICIAIS.map(([nome, pacotes, valorPago], i) => ({
     id: `c${i + 1}`,
     data: '2026-12-10',
     produtoId: id(nome),

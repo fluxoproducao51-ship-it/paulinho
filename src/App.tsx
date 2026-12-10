@@ -11,7 +11,7 @@ import Vender from './screens/Vender'
 import Estoque from './screens/Estoque'
 import Compras from './screens/Compras'
 import Produtos from './screens/Produtos'
-import Mais, { Backup, Configuracoes, HistoricoVendas, aplicarTema } from './screens/Mais'
+import Mais, { Backup, Configuracoes, HistoricoVendas, Zerar, aplicarTema } from './screens/Mais'
 
 const CHAVE_LIBERADO = 'paulinho:liberado'
 
@@ -172,6 +172,7 @@ function Layout({ email, onSair }: { email: string; onSair: () => void }) {
   else if (aba === 'mais' && caminho[1] === 'config') tela = <Configuracoes />
   else if (aba === 'mais' && caminho[1] === 'historico') tela = <HistoricoVendas />
   else if (aba === 'mais' && caminho[1] === 'backup') tela = <Backup />
+  else if (aba === 'mais' && caminho[1] === 'zerar') tela = <Zerar />
   else if (aba === 'mais') tela = <Mais email={email} onSair={onSair} />
   else if (aba === 'vender') tela = <Vender />
   else if (aba === 'estoque') tela = <Estoque />

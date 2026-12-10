@@ -8,7 +8,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { modoDemo, supabase } from './supabase'
-import { dadosIniciais } from './seed'
+import { COMPRAS_INICIAIS, dadosIniciais } from './seed'
 import type { Compra, Config, Dados, Produto, Venda } from './types'
 import { CONFIG_PADRAO } from './types'
 import { cents, uuid } from './format'
@@ -560,6 +560,52 @@ export async function importarJson(texto: string): Promise<void> {
   await emLotes('produtos', d.produtos.map(paraDb.produtos))
   await emLotes('compras', d.compras.map(paraDb.compras))
   await emLotes('vendas', d.vendas.map(paraDb.vendas))
+  geracao++
+  emitir({ desfazer: [] })
+  await baixar()
+}
+
+// ---------------------------------------------------------------------
+// Zerar lançamentos (para testes)
+// ---------------------------------------------------------------------
+/**
+ * Apaga as vendas e/ou volta as compras para a compra inicial de 10/12/2026.
+ * Produtos e configurações não mudam. Precisa estar online.
+ */
+export async function zerarLancamentos(opcoes: { vendas: boolean; compras: boolean }): Promise<void> {
+  if (fila.length > 0) throw new Error('Ainda há lançamentos sendo enviados. Espere sincronizar e tente de novo.')
+  const porNome = new Map(servidor.produtos.map((p) => [p.nome, p.id]))
+  const base = Date.now()
+  const comprasIniciais: Compra[] = COMPRAS_INICIAIS.filter(([nome]) => porNome.has(nome)).map(([nome, pacotes, valorPago], i) => ({
+    id: uuid(),
+    data: '2026-12-10',
+    produtoId: porNome.get(nome)!,
+    pacotes,
+    valorPago,
+    createdAt: new Date(base + i).toISOString(),
+  }))
+
+  if (modoDemo) {
+    servidor = {
+      ...servidor,
+      vendas: opcoes.vendas ? [] : servidor.vendas,
+      compras: opcoes.compras ? comprasIniciais : servidor.compras,
+    }
+    salvarCache()
+    emitir({ desfazer: [] })
+    return
+  }
+
+  const nil = '00000000-0000-0000-0000-000000000000'
+  const rodar = async (p: PromiseLike<{ error: { message?: string } | null }>) => {
+    const { error } = await p
+    if (error) throw new Error(error.message ?? 'erro ao zerar')
+  }
+  if (opcoes.vendas) await rodar(supabase.from('vendas').delete().neq('id', nil))
+  if (opcoes.compras) {
+    await rodar(supabase.from('compras').delete().neq('id', nil))
+    await rodar(supabase.from('compras').insert(comprasIniciais.map(paraDb.compras)))
+  }
   geracao++
   emitir({ desfazer: [] })
   await baixar()
