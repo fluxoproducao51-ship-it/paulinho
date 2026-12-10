@@ -74,6 +74,7 @@ export default function Vender() {
 
       {modo === 'rapido' ? (
         <div className="space-y-5">
+          <p className="-mt-2 px-1 text-sm text-suave">Cada toque no + já fica salvo, não precisa apertar salvar.</p>
           {(['Espeto', 'Bebida'] as const).map((tipo) => (
             <section key={tipo}>
               <h2 className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-suave">{tipo === 'Espeto' ? 'Espetos' : 'Bebidas'}</h2>
@@ -159,7 +160,7 @@ function Fechamento({ data, produtos, qtdDia }: { data: string; produtos: Produt
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-suave">Digite quanto vendeu de cada item no dia {fmtData(data)}. O que já foi lançado aparece preenchido.</p>
+      <p className="text-sm text-suave">Digite o total vendido de cada item no dia {fmtData(data)} e toque em <b>Salvar fechamento</b> no fim da lista. O que já foi lançado aparece preenchido.</p>
       {(['Espeto', 'Bebida'] as const).map((tipo) => (
         <section key={tipo} className="rounded-2xl border border-linha bg-superficie p-3">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-suave">{tipo === 'Espeto' ? 'Espetos' : 'Bebidas'}</h2>
@@ -175,6 +176,7 @@ function Fechamento({ data, produtos, qtdDia }: { data: string; produtos: Produt
                       valor={valores.get(p.id) ?? null}
                       onValor={(n) => setValores((m) => new Map(m).set(p.id, n === null ? null : Math.max(0, Math.floor(n))))}
                       className="text-center"
+                      onFocus={(e) => e.currentTarget.select()}
                       aria-label={`Quantidade de ${p.nome}`}
                     />
                   </div>
@@ -185,8 +187,11 @@ function Fechamento({ data, produtos, qtdDia }: { data: string; produtos: Produt
       ))}
       <Botao
         className="w-full"
-        disabled={!mudou}
         onClick={() => {
+          if (!mudou) {
+            toast('Nada mudou: o dia já está com essas quantidades')
+            return
+          }
           const m = new Map<string, number>()
           for (const p of produtos) m.set(p.id, valores.get(p.id) ?? 0)
           definirTotaisDoDia(data, m)
