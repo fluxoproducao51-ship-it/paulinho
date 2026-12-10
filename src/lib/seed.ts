@@ -67,5 +67,5 @@ export function dadosIniciais(): Dados {
     pacotes,
     valorPago,
   }))
-  return { config: { ...CONFIG_PADRAO }, produtos, compras, vendas: [] }
+  return { config: { ...CONFIG_PADRAO }, produtos, compras, vendas: [], pedidos: [] }
 }

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Botao, Campo, Card, Folha, NumeroInput, Topo, Vazio, confirmar, cx, toast } from '../components/ui'
 import { SeletorMes } from '../components/SeletorMes'
+import ListaClientes from '../components/ListaClientes'
 import { useCalculos } from '../lib/useCalculos'
 import { excluirVenda, exportarJson, importarJson, salvarConfig, salvarVenda, useEstado, zerarLancamentos } from '../lib/store'
 import { fatVenda, lucroVenda, totaisVendas } from '../lib/calc'
@@ -185,7 +186,13 @@ export function HistoricoVendas() {
               <button type="button" className="flex min-h-14 w-full items-center justify-between gap-2 px-4 py-2 text-left active:bg-superficie-2" onClick={() => setAberto(ab ? null : dia)}>
                 <span>
                   <span className="font-bold">{fmtData(dia)}</span> <span className="text-sm capitalize text-suave">{diaSemana(dia)}</span>
-                  <span className="block text-xs text-suave">{t.quantidade} itens</span>
+                  <span className="block text-xs text-suave">
+                    {t.quantidade} itens
+                    {(() => {
+                      const n = dados.pedidos.filter((p) => p.data === dia).length
+                      return n ? ` · ${n} ${n === 1 ? 'cliente' : 'clientes'}` : ''
+                    })()}
+                  </span>
                 </span>
                 <span className="num text-right">
                   <span className="block font-bold">{brl(t.faturamento)}</span>
@@ -193,7 +200,11 @@ export function HistoricoVendas() {
                 </span>
               </button>
               {ab && (
-                <ul className="divide-y divide-linha border-t border-linha px-4">
+                <div className="space-y-3 border-t border-linha p-3">
+                <ListaClientes data={dia} resumo={false} />
+                <details className="rounded-2xl border border-linha px-3">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-suave">Itens do dia (editar ou excluir um item)</summary>
+                <ul className="divide-y divide-linha border-t border-linha">
                   {[...vs]
                     .sort((a, b) => (produtoPorId.get(a.produtoId)?.ordem ?? 0) - (produtoPorId.get(b.produtoId)?.ordem ?? 0))
                     .map((v) => (
@@ -213,6 +224,8 @@ export function HistoricoVendas() {
                       </li>
                     ))}
                 </ul>
+                </details>
+                </div>
               )}
             </div>
           )

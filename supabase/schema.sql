@@ -69,6 +69,18 @@ create table if not exists public.compras (
 create index if not exists compras_data_idx on public.compras (data);
 
 -- ---------------------------------------------------------------------
+-- Pedidos (cada cliente atendido)
+-- ---------------------------------------------------------------------
+create table if not exists public.pedidos (
+  id         uuid primary key default gen_random_uuid(),
+  data       date not null default (now() at time zone 'America/Sao_Paulo')::date,
+  numero     int  not null,
+  cliente    text,
+  created_at timestamptz not null default now()
+);
+create index if not exists pedidos_data_idx on public.pedidos (data);
+
+-- ---------------------------------------------------------------------
 -- Vendas (preço e custo gravados no momento da venda)
 -- ---------------------------------------------------------------------
 create table if not exists public.vendas (
@@ -81,6 +93,8 @@ create table if not exists public.vendas (
   created_at     timestamptz not null default now()
 );
 create index if not exists vendas_data_idx on public.vendas (data);
+alter table public.vendas add column if not exists pedido_id uuid references public.pedidos(id) on delete cascade;
+create index if not exists vendas_pedido_idx on public.vendas (pedido_id);
 
 -- ---------------------------------------------------------------------
 -- Segurança: só e-mails da tabela usuarios_permitidos leem e gravam
@@ -90,11 +104,12 @@ alter table public.configuracoes       enable row level security;
 alter table public.produtos            enable row level security;
 alter table public.compras             enable row level security;
 alter table public.vendas              enable row level security;
+alter table public.pedidos             enable row level security;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['configuracoes', 'produtos', 'compras', 'vendas'] loop
+  foreach t in array array['configuracoes', 'produtos', 'compras', 'pedidos', 'vendas'] loop
     execute format('drop policy if exists "permitidos_tudo" on public.%I', t);
     execute format(
       'create policy "permitidos_tudo" on public.%I for all to authenticated
@@ -111,7 +126,7 @@ create policy "ver_proprio_email" on public.usuarios_permitidos
 do $$
 declare t text;
 begin
-  foreach t in array array['configuracoes', 'produtos', 'compras', 'vendas'] loop
+  foreach t in array array['configuracoes', 'produtos', 'compras', 'pedidos', 'vendas'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

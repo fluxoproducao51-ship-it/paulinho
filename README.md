@@ -11,7 +11,7 @@ Web app (celular primeiro) para o carrinho de espetinho: lançar vendas e compra
 | Aba | O que faz |
 |---|---|
 | **Início** | Lucro do mês, % da meta, quanto falta, lucro hoje/médio/necessário por dia, projeção, plano de hoje, itens para repor, resultado e caixa |
-| **Vender** | Botões − e + grandes por produto, total do dia no rodapé, desfazer, e modo "Fechamento do dia" para digitar tudo de uma vez |
+| **Vender** | Venda por cliente: monta o pedido com − e +, toca em **Finalizar** e já parte para o próximo. Aba **Clientes** com o histórico do dia (total por cliente, ticket médio) e **Fechamento** para digitar o dia todo de uma vez |
 | **Estoque** | Em estoque, situação (Acabou / Repor hoje / Repor logo / OK), quantos pacotes comprar e quanto custa. Gera a lista de compras para o WhatsApp e pré-preenche a compra |
 | **Compras** | Registrar compra com vários itens (valor sugerido = pacotes × preço do pacote, opção de atualizar o preço do pacote), histórico por dia com editar/excluir |
 | **Mais** | Produtos, Configurações, Histórico de vendas, Backup (JSON e CSV), Zerar lançamentos de teste, tema claro/escuro, sair |
@@ -32,7 +32,7 @@ As regras de cálculo estão em [`src/lib/calc.ts`](src/lib/calc.ts) e os crité
    ```
    Só esses e-mails conseguem criar conta, ler ou gravar dados.
 3. **Authentication → Sign In / Providers → Email:** desligue **Confirm email** e salve. Assim a conta funciona na hora, sem e-mail de confirmação.
-4. Se você já rodou o `schema.sql` antes, rode também [`supabase/login_senha.sql`](supabase/login_senha.sql) (bloqueia criação de conta para e-mails não liberados).
+4. Se você já rodou o `schema.sql` antes, rode também [`supabase/login_senha.sql`](supabase/login_senha.sql) (bloqueia criação de conta para e-mails não liberados) e [`supabase/pedidos.sql`](supabase/pedidos.sql) (venda por cliente).
 5. Crie o login de cada pessoa em **Authentication → Users → Add user → Create new user**: e-mail (o mesmo liberado no passo 2), senha e marque **Auto Confirm User**. No app é só **Entrar** com esse e-mail e senha.
 
 ### 2. Site (Vercel)

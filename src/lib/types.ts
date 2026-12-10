@@ -29,10 +29,19 @@ export interface Compra {
   createdAt?: string
 }
 
+export interface Pedido {
+  id: string
+  data: string // AAAA-MM-DD
+  numero: number // cliente nº do dia
+  cliente: string | null // nome ou mesa (opcional)
+  createdAt?: string
+}
+
 export interface Venda {
   id: string
   data: string // AAAA-MM-DD
   produtoId: string
+  pedidoId?: string | null // venda feita por cliente (null = fechamento do dia)
   quantidade: number
   precoUnitario: number
   custoUnitario: number
@@ -44,6 +53,7 @@ export interface Dados {
   produtos: Produto[]
   compras: Compra[]
   vendas: Venda[]
+  pedidos: Pedido[]
 }
 
 export const CONFIG_PADRAO: Config = {

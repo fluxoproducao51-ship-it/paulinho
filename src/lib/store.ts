@@ -9,13 +9,13 @@
 import { useSyncExternalStore } from 'react'
 import { modoDemo, supabase } from './supabase'
 import { COMPRAS_INICIAIS, dadosIniciais } from './seed'
-import type { Compra, Config, Dados, Produto, Venda } from './types'
+import type { Compra, Config, Dados, Pedido, Produto, Venda } from './types'
 import { CONFIG_PADRAO } from './types'
 import { cents, uuid } from './format'
 import { derivados } from './calc'
 
-type Tabela = 'produtos' | 'compras' | 'vendas'
-type Item = Produto | Compra | Venda
+type Tabela = 'produtos' | 'compras' | 'vendas' | 'pedidos'
+type Item = Produto | Compra | Venda | Pedido
 
 export type Op =
   | { opId: string; tabela: Tabela; tipo: 'upsert'; item: Item }
@@ -36,10 +36,16 @@ export interface Estado {
   online: boolean
   erro: string | null
   desfazer: Desfazer[]
+  semPedidos: boolean // tabela de pedidos ainda não existe no banco (falta rodar pedidos.sql)
 }
 
 const CHAVE_CACHE = modoDemo ? 'paulinho:demo' : 'paulinho:v1'
-const VAZIO: Dados = { config: { ...CONFIG_PADRAO }, produtos: [], compras: [], vendas: [] }
+const VAZIO: Dados = { config: { ...CONFIG_PADRAO }, produtos: [], compras: [], vendas: [], pedidos: [] }
+
+/** Garante todas as listas (cache de versões antigas não tem `pedidos`). */
+function normalizar(d: Partial<Dados>): Dados {
+  return { config: d.config ?? { ...CONFIG_PADRAO }, produtos: d.produtos ?? [], compras: d.compras ?? [], vendas: d.vendas ?? [], pedidos: d.pedidos ?? [] }
+}
 
 // ---------------------------------------------------------------------
 // Conversão banco <-> app
@@ -81,6 +87,14 @@ const deDb = {
     quantidade: Number(r.quantidade),
     precoUnitario: Number(r.preco_unitario),
     custoUnitario: Number(r.custo_unitario),
+    pedidoId: r.pedido_id ?? null,
+    createdAt: r.created_at,
+  }),
+  pedidos: (r: any): Pedido => ({
+    id: r.id,
+    data: r.data,
+    numero: Number(r.numero),
+    cliente: r.cliente ?? null,
     createdAt: r.created_at,
   }),
 }
@@ -121,7 +135,15 @@ const paraDb = {
     quantidade: v.quantidade,
     preco_unitario: v.precoUnitario,
     custo_unitario: v.custoUnitario,
+    ...(v.pedidoId ? { pedido_id: v.pedidoId } : {}),
     ...(v.createdAt ? { created_at: v.createdAt } : {}),
+  }),
+  pedidos: (p: Pedido) => ({
+    id: p.id,
+    data: p.data,
+    numero: p.numero,
+    cliente: p.cliente,
+    ...(p.createdAt ? { created_at: p.createdAt } : {}),
   }),
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -139,6 +161,7 @@ let estado: Estado = {
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
   erro: null,
   desfazer: [],
+  semPedidos: false,
 }
 const ouvintes = new Set<() => void>()
 
@@ -160,7 +183,7 @@ function lerCache() {
     const raw = localStorage.getItem(CHAVE_CACHE)
     if (!raw) return
     const c = JSON.parse(raw)
-    if (c?.servidor) servidor = c.servidor
+    if (c?.servidor) servidor = normalizar(c.servidor)
     if (Array.isArray(c?.fila)) fila = c.fila
     emitir({ carregado: servidor.produtos.length > 0 })
   } catch {
@@ -320,6 +343,14 @@ export function baixar(): Promise<void> {
           baixarTudo('compras', 'created_at'),
           baixarTudo('vendas', 'created_at'),
         ])
+        let pedidos: unknown[] = []
+        let semPedidos = false
+        try {
+          pedidos = await baixarTudo('pedidos', 'created_at')
+        } catch (e) {
+          if ((e as { code?: string }).code === 'PGRST205') semPedidos = true
+          else throw e
+        }
         if (cfg.error) throw cfg.error
         if (g !== geracao) continue // algo foi salvo no meio do download: baixa de novo
         servidor = {
@@ -327,9 +358,10 @@ export function baixar(): Promise<void> {
           produtos: produtos.map(deDb.produtos),
           compras: compras.map(deDb.compras),
           vendas: vendas.map(deDb.vendas),
+          pedidos: pedidos.map(deDb.pedidos),
         }
         salvarCache()
-        emitir({ carregado: true, sincronizado: true, online: true })
+        emitir({ carregado: true, sincronizado: true, online: true, semPedidos })
         break
       }
     } catch (e) {
@@ -372,7 +404,7 @@ export function iniciar() {
   if (modoDemo) return
   // outro aparelho mudou algo: baixa de novo (com um pequeno atraso para juntar eventos)
   canal = supabase.channel('mudancas')
-  for (const t of ['configuracoes', 'produtos', 'compras', 'vendas']) {
+  for (const t of ['configuracoes', 'produtos', 'compras', 'pedidos', 'vendas']) {
     canal.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => {
       if (timerRealtime) clearTimeout(timerRealtime)
       timerRealtime = setTimeout(() => {
@@ -469,13 +501,14 @@ export function ajustarVenda(produto: Produto, data: string, delta: number, desc
 
   let antes: Venda | null = null
   let depois: Venda | null = null
+  const avulsas = doDia.filter((v) => !v.pedidoId)
   if (delta > 0) {
-    antes = [...doDia].reverse().find((v) => cents(v.precoUnitario) === cents(preco) && Math.round(v.custoUnitario * 10000) === Math.round(custo * 10000)) ?? null
+    antes = [...avulsas].reverse().find((v) => cents(v.precoUnitario) === cents(preco) && Math.round(v.custoUnitario * 10000) === Math.round(custo * 10000)) ?? null
     depois = antes
       ? { ...antes, quantidade: antes.quantidade + delta }
       : { id: uuid(), data, produtoId: produto.id, quantidade: delta, precoUnitario: preco, custoUnitario: custo, createdAt: new Date().toISOString() }
   } else if (delta < 0) {
-    antes = doDia[doDia.length - 1] ?? null
+    antes = avulsas[avulsas.length - 1] ?? doDia[doDia.length - 1] ?? null
     if (!antes) return false
     const q = antes.quantidade + delta
     depois = q > 0 ? { ...antes, quantidade: q } : null
@@ -533,13 +566,14 @@ export function exportarJson(): string {
 /** Substitui TUDO no servidor pelos dados do backup. Precisa estar online. */
 export async function importarJson(texto: string): Promise<void> {
   const j = JSON.parse(texto)
-  const d: Dados = j?.dados ?? j
+  const bruto = j?.dados ?? j
+  const d: Dados = bruto ? normalizar(bruto) : bruto
   if (!d || !Array.isArray(d.produtos) || !Array.isArray(d.compras) || !Array.isArray(d.vendas) || !d.config) {
     throw new Error('Arquivo não parece um backup deste app.')
   }
   if (fila.length > 0) throw new Error('Ainda há lançamentos sendo enviados. Espere sincronizar e tente de novo.')
   if (modoDemo) {
-    servidor = { config: d.config, produtos: d.produtos, compras: d.compras, vendas: d.vendas }
+    servidor = d
     salvarCache()
     emitir({ desfazer: [] })
     return
@@ -551,6 +585,7 @@ export async function importarJson(texto: string): Promise<void> {
     if (error) throw new Error((error as { message?: string }).message ?? 'erro ao importar')
   }
   await rodar(supabase.from('vendas').delete().neq('id', nil))
+  if (!estado.semPedidos) await rodar(supabase.from('pedidos').delete().neq('id', nil))
   await rodar(supabase.from('compras').delete().neq('id', nil))
   await rodar(supabase.from('produtos').delete().neq('id', nil))
   await rodar(supabase.from('configuracoes').upsert(paraDb.configuracoes(d.config)))
@@ -559,7 +594,8 @@ export async function importarJson(texto: string): Promise<void> {
   }
   await emLotes('produtos', d.produtos.map(paraDb.produtos))
   await emLotes('compras', d.compras.map(paraDb.compras))
-  await emLotes('vendas', d.vendas.map(paraDb.vendas))
+  if (!estado.semPedidos) await emLotes('pedidos', d.pedidos.map(paraDb.pedidos))
+  await emLotes('vendas', d.vendas.map((v) => paraDb.vendas(estado.semPedidos ? { ...v, pedidoId: null } : v)))
   geracao++
   emitir({ desfazer: [] })
   await baixar()
@@ -589,6 +625,7 @@ export async function zerarLancamentos(opcoes: { vendas: boolean; compras: boole
     servidor = {
       ...servidor,
       vendas: opcoes.vendas ? [] : servidor.vendas,
+      pedidos: opcoes.vendas ? [] : servidor.pedidos,
       compras: opcoes.compras ? comprasIniciais : servidor.compras,
     }
     salvarCache()
@@ -601,7 +638,10 @@ export async function zerarLancamentos(opcoes: { vendas: boolean; compras: boole
     const { error } = await p
     if (error) throw new Error(error.message ?? 'erro ao zerar')
   }
-  if (opcoes.vendas) await rodar(supabase.from('vendas').delete().neq('id', nil))
+  if (opcoes.vendas) {
+    await rodar(supabase.from('vendas').delete().neq('id', nil))
+    if (!estado.semPedidos) await rodar(supabase.from('pedidos').delete().neq('id', nil))
+  }
   if (opcoes.compras) {
     await rodar(supabase.from('compras').delete().neq('id', nil))
     await rodar(supabase.from('compras').insert(comprasIniciais.map(paraDb.compras)))
@@ -609,4 +649,58 @@ export async function zerarLancamentos(opcoes: { vendas: boolean; compras: boole
   geracao++
   emitir({ desfazer: [] })
   await baixar()
+}
+
+// ---------------------------------------------------------------------
+// Venda por cliente (pedido)
+// ---------------------------------------------------------------------
+export interface ItemCarrinho {
+  produto: Produto
+  quantidade: number
+}
+
+/** Próximo número de cliente do dia. */
+export function proximoNumero(data: string): number {
+  return estado.dados.pedidos.filter((p) => p.data === data).reduce((m, p) => Math.max(m, p.numero), 0) + 1
+}
+
+/** Grava o pedido do cliente com o preço e o custo de agora. Devolve o pedido criado. */
+export function finalizarPedido(data: string, itens: ItemCarrinho[], cliente: string | null): Pedido | null {
+  const validos = itens.filter((i) => i.quantidade > 0)
+  if (validos.length === 0) return null
+  if (estado.semPedidos) throw new Error('Falta rodar o arquivo supabase/pedidos.sql no Supabase.')
+  const agora = Date.now()
+  const pedido: Pedido = {
+    id: uuid(),
+    data,
+    numero: proximoNumero(data),
+    cliente: cliente?.trim() || null,
+    createdAt: new Date(agora).toISOString(),
+  }
+  const config = estado.dados.config
+  const vendas: Venda[] = validos.map((i, k) => {
+    const der = derivados(i.produto, config)
+    return {
+      id: uuid(),
+      data,
+      produtoId: i.produto.id,
+      pedidoId: pedido.id,
+      quantidade: i.quantidade,
+      precoUnitario: Math.round(der.precoEfetivo * 100) / 100,
+      custoUnitario: Math.round(der.custoUnitario * 10000) / 10000,
+      createdAt: new Date(agora + k + 1).toISOString(),
+    }
+  })
+  enfileirar([op({ tabela: 'pedidos', tipo: 'upsert', item: pedido }), ...vendas.map((v) => op({ tabela: 'vendas', tipo: 'upsert', item: v }))])
+  return pedido
+}
+
+/** Apaga o pedido e as vendas dele (o estoque volta). */
+export function excluirPedido(id: string) {
+  const vendas = estado.dados.vendas.filter((v) => v.pedidoId === id)
+  enfileirar([...vendas.map((v) => op({ tabela: 'vendas', tipo: 'delete', id: v.id })), op({ tabela: 'pedidos', tipo: 'delete', id })])
+}
+
+export function salvarPedido(p: Pedido) {
+  enfileirar([op({ tabela: 'pedidos', tipo: 'upsert', item: p })])
 }
